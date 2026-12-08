@@ -85,14 +85,7 @@ export type MessageWithContextInfo =
 export type DownloadableMessage = { mediaKey?: Uint8Array | null; directPath?: string | null; url?: string | null }
 
 export type MessageReceiptType =
-	| 'read'
-	| 'read-self'
-	| 'hist_sync'
-	| 'peer_msg'
-	| 'sender'
-	| 'inactive'
-	| 'played'
-	| undefined
+	'read' | 'read-self' | 'hist_sync' | 'peer_msg' | 'sender' | 'inactive' | 'played' | undefined
 
 export type MediaConnInfo = {
 	auth: string
@@ -434,6 +427,17 @@ export type AnyRegularMessageContent = (
 			footerAudio?: WAMediaUpload
 			/** quick-reply buttons, at most 3 */
 			buttons: ButtonInfo[]
+	  } & Mentionable &
+			Contextable)
+	| ({
+			/** text shown above the template buttons */
+			text: string
+			/** optional location card shown above the text (thumbnail, name, address) */
+			location?: WALocationMessage
+			/** optional footer text shown below the buttons */
+			footer?: string
+			/** legacy template buttons rendered as pills below the message, at most 3 */
+			templateButtons: ButtonInfo[]
 	  } & Mentionable &
 			Contextable)
 	| ({

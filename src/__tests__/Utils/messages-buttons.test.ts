@@ -199,6 +199,113 @@ describe('generateWAMessageContent with CTA buttons', () => {
 	})
 })
 
+describe('generateWAMessageContent with template buttons', () => {
+	it('builds a templateMessage with hydratedTemplate for quick-reply buttons', async () => {
+		const content = await generateWAMessageContent(
+			{
+				text: 'Pilih:',
+				footer: 'My Bot',
+				templateButtons: [
+					{ id: 'menu', displayText: 'MENU' },
+					{ id: 'script', displayText: 'SCRIPT' }
+				]
+			},
+			baseOptions
+		)
+
+		expect(content.interactiveMessage).toBeNull()
+		const template = content.templateMessage?.hydratedTemplate
+		expect(template).toBeDefined()
+		expect(template?.hydratedContentText).toBe('Pilih:')
+		expect(template?.hydratedFooterText).toBe('My Bot')
+		expect(template?.hydratedButtons).toHaveLength(2)
+		expect(template?.hydratedButtons?.[0]?.index).toBe(0)
+		expect(template?.hydratedButtons?.[0]?.quickReplyButton?.displayText).toBe('MENU')
+		expect(template?.hydratedButtons?.[0]?.quickReplyButton?.id).toBe('menu')
+		expect(template?.hydratedButtons?.[1]?.index).toBe(1)
+		expect(template?.hydratedButtons?.[1]?.quickReplyButton?.displayText).toBe('SCRIPT')
+		expect(template?.hydratedButtons?.[1]?.quickReplyButton?.id).toBe('script')
+	})
+
+	it('builds url and call template buttons', async () => {
+		const content = await generateWAMessageContent(
+			{
+				text: 'Kunjungi:',
+				templateButtons: [
+					{ type: 'url', displayText: 'Buka Web', url: 'https://example.com' },
+					{ type: 'call', displayText: 'Telepon', phoneNumber: '6282130301023' }
+				]
+			},
+			baseOptions
+		)
+
+		const buttons = content.templateMessage?.hydratedTemplate?.hydratedButtons
+		expect(buttons).toHaveLength(2)
+		expect(buttons?.[0]?.urlButton?.displayText).toBe('Buka Web')
+		expect(buttons?.[0]?.urlButton?.url).toBe('https://example.com')
+		expect(buttons?.[1]?.callButton?.displayText).toBe('Telepon')
+		expect(buttons?.[1]?.callButton?.phoneNumber).toBe('6282130301023')
+	})
+
+	it('attaches a location card without uploading', async () => {
+		const content = await generateWAMessageContent(
+			{
+				text: 'Lagu diputar:',
+				location: {
+					degreesLatitude: -6.2,
+					degreesLongitude: 106.8,
+					name: 'Judul Lagu',
+					address: 'Nama Artis',
+					jpegThumbnail: Buffer.from('fake-jpeg-bytes')
+				},
+				templateButtons: [{ id: 'play:menu', displayText: 'MENU' }]
+			},
+			baseOptions
+		)
+
+		const template = content.templateMessage?.hydratedTemplate
+		expect(template?.locationMessage?.name).toBe('Judul Lagu')
+		expect(template?.locationMessage?.address).toBe('Nama Artis')
+		expect(template?.locationMessage?.degreesLatitude).toBe(-6.2)
+		expect(template?.locationMessage?.jpegThumbnail).toEqual(Buffer.from('fake-jpeg-bytes'))
+	})
+
+	it('rejects an empty templateButtons array', async () => {
+		await expect(generateWAMessageContent({ text: 'Pilih:', templateButtons: [] }, baseOptions)).rejects.toMatchObject({
+			output: { statusCode: 400 }
+		})
+	})
+
+	it('rejects more than 3 template buttons', async () => {
+		await expect(
+			generateWAMessageContent(
+				{
+					text: 'Pilih:',
+					templateButtons: [
+						{ id: 'b1', displayText: 'Satu' },
+						{ id: 'b2', displayText: 'Dua' },
+						{ id: 'b3', displayText: 'Tiga' },
+						{ id: 'b4', displayText: 'Empat' }
+					]
+				},
+				baseOptions
+			)
+		).rejects.toMatchObject({ output: { statusCode: 400 } })
+	})
+
+	it('rejects button types the legacy format cannot carry', async () => {
+		await expect(
+			generateWAMessageContent(
+				{
+					text: 'Pilih:',
+					templateButtons: [{ type: 'copy', displayText: 'Salin', copyCode: 'X' }]
+				},
+				baseOptions
+			)
+		).rejects.toMatchObject({ output: { statusCode: 400 } })
+	})
+})
+
 describe('generateWAMessageContent with extended headers', () => {
 	const uploadOptions: MessageContentGenerationOptions = {
 		upload: async () => ({ mediaUrl: 'https://example.com/media', directPath: '/v/test' })

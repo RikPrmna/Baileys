@@ -559,12 +559,60 @@ const toNativeFlowButton = (button: ButtonInfo) => {
 	}
 }
 
+// Legacy template buttons (hydratedTemplate). WhatsApp renders these as pills
+// below the message bubble instead of rows inside it (native flow), which is
+// the look other bots get from the old template format. Only quick-reply, URL
+// and call buttons exist in this format; the rest have no template equivalent.
+const toHydratedTemplateButton = (button: ButtonInfo, index: number): proto.IHydratedTemplateButton => {
+	switch (button.type) {
+		case 'url':
+			return {
+				index,
+				urlButton: { displayText: button.displayText, url: button.url }
+			}
+		case 'call':
+			return {
+				index,
+				callButton: { displayText: button.displayText, phoneNumber: button.phoneNumber }
+			}
+		case 'copy':
+		case 'webview':
+		case 'location':
+		case 'address':
+		case 'flow':
+			throw new Boom(`template buttons do not support button type '${button.type}'`, { statusCode: 400 })
+		default:
+			return {
+				index,
+				quickReplyButton: { displayText: button.displayText, id: button.id }
+			}
+	}
+}
+
 export const generateWAMessageContent = async (
 	message: AnyMessageContent,
 	options: MessageContentGenerationOptions
 ) => {
 	let m: WAMessageContent = {}
-	if (hasNonNullishProperty(message, 'buttons')) {
+	if (hasNonNullishProperty(message, 'templateButtons')) {
+		const buttons = message.templateButtons
+		if (!Array.isArray(buttons) || buttons.length === 0) {
+			throw new Boom('require at least 1 template button', { statusCode: 400 })
+		}
+
+		if (buttons.length > 3) {
+			throw new Boom('WhatsApp allows at most 3 template buttons', { statusCode: 400 })
+		}
+
+		m.templateMessage = WAProto.Message.TemplateMessage.create({
+			hydratedTemplate: {
+				hydratedContentText: message.text,
+				hydratedFooterText: message.footer,
+				hydratedButtons: buttons.map(toHydratedTemplateButton),
+				...(message.location ? { locationMessage: WAProto.Message.LocationMessage.create(message.location) } : {})
+			}
+		})
+	} else if (hasNonNullishProperty(message, 'buttons')) {
 		const buttons = message.buttons
 		if (!Array.isArray(buttons) || buttons.length === 0) {
 			throw new Boom('require at least 1 button', { statusCode: 400 })
