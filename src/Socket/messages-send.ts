@@ -1235,7 +1235,11 @@ export const makeMessagesSocket = (config: SocketConfig) => {
 	const getNativeFlowBizNode = (message: proto.IMessage): BinaryNode | undefined => {
 		const normalized = normalizeMessageContent(message)
 		const interactive = normalized?.interactiveMessage
-		if (!interactive?.nativeFlowMessage && !interactive?.carouselMessage) {
+		// Legacy buttonsMessage renders only when the stanza carries the same
+		// <biz> addon other libraries attach for quick-reply flows; without
+		// it the server accepts the message but the phone hides it entirely.
+		const isLegacyButtons = !!normalized?.buttonsMessage
+		if (!interactive?.nativeFlowMessage && !interactive?.carouselMessage && !isLegacyButtons) {
 			return undefined
 		}
 
@@ -1243,7 +1247,7 @@ export const makeMessagesSocket = (config: SocketConfig) => {
 		// (send_location, address_message, flow_message) are only rendered
 		// when the addon names the flow itself
 		let flowName = 'mixed'
-		const flowButtons = interactive.nativeFlowMessage?.buttons ?? []
+		const flowButtons = interactive?.nativeFlowMessage?.buttons ?? []
 		const buttonNames = [...new Set(flowButtons.map(button => button.name).filter(Boolean))]
 		if (
 			buttonNames.length === 1 &&
